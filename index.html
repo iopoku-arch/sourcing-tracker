@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sourcing Team Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f5f3;color:#1a1a1a;min-height:100vh}
+  .app{max-width:900px;margin:0 auto;padding:2rem 1.25rem}
+  .topbar{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:1.75rem;flex-wrap:wrap;gap:12px}
+  .topbar h1{font-size:20px;font-weight:600;color:#1a1a1a}
+  .topbar-sub{font-size:13px;color:#888;margin-top:3px}
+  .nav{display:flex;background:#ebebea;border-radius:10px;padding:3px;gap:2px}
+  .nav-btn{padding:7px 16px;border-radius:8px;font-size:13px;cursor:pointer;border:none;background:transparent;color:#666;font-family:inherit;font-weight:400}
+  .nav-btn.active{background:#fff;color:#1a1a1a;box-shadow:0 1px 3px rgba(0,0,0,.1);font-weight:500}
+  .cohort-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:1.25rem}
+  .ctag{padding:5px 13px;border-radius:20px;font-size:12px;cursor:pointer;border:1px solid #ddd;background:transparent;color:#666;font-family:inherit}
+  .ctag:hover{border-color:#bbb;color:#333}
+  .ctag.active{background:#f0f0ef;color:#1a1a1a;border-color:#bbb;font-weight:500}
+  .view-row{display:flex;gap:3px;background:#ebebea;border-radius:8px;padding:3px;margin-bottom:1.25rem;width:fit-content}
+  .vb{padding:5px 14px;border-radius:6px;font-size:12px;cursor:pointer;border:none;background:transparent;color:#666;font-family:inherit}
+  .vb.active{background:#fff;color:#1a1a1a;box-shadow:0 1px 2px rgba(0,0,0,.08);font-weight:500}
+  .metric-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:1.5rem}
+  .metric{background:#fff;border-radius:10px;padding:1rem;border:1px solid #e8e8e6}
+  .metric-label{font-size:11px;color:#888;margin-bottom:5px;text-transform:uppercase;letter-spacing:.04em}
+  .metric-val{font-size:24px;font-weight:600;color:#1a1a1a}
+  .metric-sub{font-size:11px;color:#aaa;margin-top:3px}
+  .tcard{background:#fff;border:1px solid #e8e8e6;border-radius:12px;overflow:hidden;margin-bottom:1.25rem}
+  table{width:100%;border-collapse:collapse;table-layout:fixed}
+  thead th{text-align:left;padding:10px 14px;font-size:11px;color:#999;font-weight:500;border-bottom:1px solid #f0f0ef;background:#fafafa;text-transform:uppercase;letter-spacing:.04em}
+  tbody td{padding:9px 14px;border-bottom:1px solid #f5f5f3;vertical-align:middle;font-size:13px;color:#1a1a1a}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr:hover td{background:#fafafa}
+  .av{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;margin-right:8px;flex-shrink:0}
+  .nc{display:flex;align-items:center}
+  .bar-wrap{width:100%;background:#f0f0ef;border-radius:20px;height:5px;overflow:hidden}
+  .bar{height:5px;border-radius:20px}
+  .num-input{width:76px;padding:6px 8px;border-radius:8px;border:1px solid #e0e0de;background:#fafafa;color:#1a1a1a;font-size:14px;font-weight:500;font-family:inherit;text-align:center}
+  .num-input:focus{outline:none;border-color:#3266ad;background:#fff}
+  .save-btn{padding:9px 20px;border-radius:9px;background:#3266ad;color:#fff;border:none;cursor:pointer;font-size:13px;font-family:inherit;font-weight:500}
+  .save-btn:hover{background:#285a99}
+  .bottom-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding-top:1rem;border-top:1px solid #f0f0ef;margin-top:.25rem}
+  .pills{display:flex;gap:8px;flex-wrap:wrap}
+  .pill{padding:4px 12px;border-radius:20px;font-size:12px;background:#f0f0ef;color:#666}
+  .pill strong{color:#1a1a1a;font-weight:600}
+  .date-row{display:flex;align-items:center;gap:8px;margin-bottom:1.25rem;flex-wrap:wrap}
+  .date-row input[type=date]{padding:7px 11px;border-radius:9px;border:1px solid #ddd;background:#fff;color:#1a1a1a;font-size:13px;font-family:inherit}
+  .nb{padding:7px 13px;border-radius:9px;border:1px solid #e0e0de;background:#fff;color:#666;cursor:pointer;font-size:13px;font-family:inherit}
+  .nb:hover{border-color:#bbb;color:#333}
+  .tb{padding:7px 13px;border-radius:9px;border:1px solid #bbb;background:#f0f0ef;color:#1a1a1a;cursor:pointer;font-size:13px;font-family:inherit;font-weight:500}
+  .date-lbl{font-size:14px;font-weight:500;color:#1a1a1a}
+  .sdot{width:8px;height:8px;border-radius:50%;background:#1D9E75;display:inline-block}
+  .section-note{font-size:12px;color:#888;background:#fafafa;border:1px solid #eee;border-radius:9px;padding:10px 14px;margin-bottom:1.25rem;line-height:1.6}
+  .toast{font-size:13px;color:#0F6E56;background:#E1F5EE;padding:6px 16px;border-radius:9px;display:none;margin-top:10px;border:1px solid #9FE1CB}
+  .toast.show{display:inline-block}
+  .chart-wrap{background:#fff;border:1px solid #e8e8e6;border-radius:12px;padding:1.25rem;margin-bottom:1.25rem}
+  .legend{display:flex;gap:16px;font-size:12px;color:#888;margin-bottom:12px}
+  .ldot{width:10px;height:10px;border-radius:2px;display:inline-block;margin-right:5px;vertical-align:middle}
+  .panel{display:none}
+  .panel.active{display:block}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="topbar">
+    <div>
+      <h1>Sourcing team tracker</h1>
+      <div class="topbar-sub">Human Data Services &nbsp;·&nbsp; 7 associates &nbsp;·&nbsp; 3 cohorts</div>
+    </div>
+    <div class="nav">
+      <button class="nav-btn active" onclick="showPanel('dashboard')">Dashboard</button>
+      <button class="nav-btn" onclick="showPanel('historical')">Historical data</button>
+      <button class="nav-btn" onclick="showPanel('daily')">Daily log</button>
+    </div>
+  </div>
+
+  <div id="dashPanel" class="panel active">
+    <div class="view-row">
+      <button class="vb active" onclick="setView('daily',this)">Daily</button>
+      <button class="vb" onclick="setView('weekly',this)">Weekly</button>
+      <button class="vb" onclick="setView('monthly',this)">Monthly</button>
+    </div>
+    <div class="cohort-row" id="dashCohortRow"></div>
+    <div class="metric-row" id="dashMetrics"></div>
+    <div class="tcard">
+      <table>
+        <thead><tr>
+          <th style="width:30%">Associate</th>
+          <th style="width:17%">Terms accepted</th>
+          <th style="width:17%">Trainings done</th>
+          <th style="width:18%">Success rate</th>
+          <th style="width:18%">Cohort</th>
+        </tr></thead>
+        <tbody id="dashTable"></tbody>
+      </table>
+    </div>
+    <div class="chart-wrap">
+      <div class="legend">
+        <span><span class="ldot" style="background:#3266ad"></span>Terms accepted</span>
+        <span><span class="ldot" style="background:#1D9E75"></span>Trainings completed</span>
+      </div>
+      <div style="position:relative;height:200px">
+        <canvas id="dashChart" role="img" aria-label="Bar chart comparing terms and trainings per associate"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div id="histPanel" class="panel">
+    <div class="section-note">Enter cumulative all-time totals per associate — no dates needed. Switch cohorts to fill each one separately, then save.</div>
+    <div class="cohort-row" id="histCohortRow"></div>
+    <div class="metric-row" id="histMetrics"></div>
+    <div class="tcard">
+      <table>
+        <thead><tr>
+          <th style="width:32%">Associate</th>
+          <th style="width:22%">Terms accepted</th>
+          <th style="width:22%">Trainings completed</th>
+          <th style="width:12%">Rate</th>
+          <th style="width:12%">Status</th>
+        </tr></thead>
+        <tbody id="histTable"></tbody>
+      </table>
+    </div>
+    <div class="bottom-bar">
+      <div class="pills" id="histPills"></div>
+      <button class="save-btn" onclick="saveHist()">Save historical data</button>
+    </div>
+    <div><span class="toast" id="histToast"></span></div>
+  </div>
+
+  <div id="dailyPanel" class="panel">
+    <div class="section-note">Log each associate's daily numbers from today onward. Navigate with the arrows or calendar picker.</div>
+    <div class="date-row">
+      <button class="nb" onclick="shiftDay(-1)">&#8592; Prev</button>
+      <input type="date" id="datePicker" onchange="onDateChange()">
+      <button class="nb" onclick="shiftDay(1)">Next &#8594;</button>
+      <button class="tb" onclick="goToday()">Today</button>
+      <span class="date-lbl" id="dateLbl"></span>
+    </div>
+    <div class="cohort-row" id="dailyCohortRow"></div>
+    <div class="tcard">
+      <table>
+        <thead><tr>
+          <th style="width:32%">Associate</th>
+          <th style="width:22%">Terms accepted</th>
+          <th style="width:22%">Trainings completed</th>
+          <th style="width:12%">Rate</th>
+          <th style="width:12%">Status</th>
+        </tr></thead>
+        <tbody id="dailyTable"></tbody>
+      </table>
+    </div>
+    <div class="bottom-bar">
+      <div class="pills" id="dailyPills"></div>
+      <button class="save-btn" onclick="saveDaily()">Save day's entries</button>
+    </div>
+    <div><span class="toast" id="dailyToast"></span></div>
+  </div>
+
+</div>
+<script>
+const AS=[
+  {name:'Sofia Alonso',ini:'SA',color:'#3266ad',bg:'#E6F1FB'},
+  {name:'Diana Castro',ini:'DC',color:'#1D9E75',bg:'#E1F5EE'},
+  {name:'Juan Pablo De Brigard',ini:'JD',color:'#BA7517',bg:'#FAEEDA'},
+  {name:'Alejandra Josette',ini:'AJ',color:'#993556',bg:'#FBEAF0'},
+  {name:'Ariel Del Portillo',ini:'AP',color:'#534AB7',bg:'#EEEDFE'},
+  {name:'Fernando Andres Fernandez',ini:'FF',color:'#3B6D11',bg:'#EAF3DE'},
+  {name:'Julian Cifuentes',ini:'JC',color:'#993C1D',bg:'#FAECE7'},
+];
+const COHORTS=['Finance AI Model Training','AI Healthcare Models','Tax Professional Services'];
+const CSHORT=['Finance AI','Healthcare AI','Tax Pro'];
+let histData={},dailyData={};
+let histCohort=COHORTS[0],dailyCohort=COHORTS[0],dashCohort='All',dashView='daily';
+let currentDate='',chartInst=null;
+const dStr=d=>{const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),dd=String(d.getDate()).padStart(2,'0');return`${y}-${m}-${dd}`;};
+const todayStr=()=>dStr(new Date());
+const friendly=s=>{
+  const[y,m,d]=s.split('-').map(Number),dt=new Date(y,m-1,d),tn=new Date();tn.setHours(0,0,0,0);
+  const diff=Math.round((dt-tn)/864e5);
+  const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const mos=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  if(diff===0)return`Today, ${mos[m-1]} ${d}`;
+  if(diff===1)return`Tomorrow, ${mos[m-1]} ${d}`;
+  if(diff===-1)return`Yesterday, ${mos[m-1]} ${d}`;
+  return`${days[dt.getDay()]} ${mos[m-1]} ${d}, ${y}`;
+};
+const hk=(ai,c)=>`${ai}|${c}`;
+const dk=(date,ai,c)=>`${date}|${ai}|${c}`;
+const getH=(ai,c)=>histData[hk(ai,c)]||{terms:'',trainings:''};
+const getD=(date,ai,c)=>dailyData[dk(date,ai,c)]||{terms:'',trainings:''};
+const calcRate=(t,tr)=>t>0?Math.round(tr/t*100):null;
+function persist(){
+  try{localStorage.setItem('tt_h',JSON.stringify(histData));localStorage.setItem('tt_d',JSON.stringify(dailyData));}catch(e){}
+}
+function loadPersisted(){
+  try{const h=localStorage.getItem('tt_h');if(h)histData=JSON.parse(h);}catch(e){}
+  try{const d=localStorage.getItem('tt_d');if(d)dailyData=JSON.parse(d);}catch(e){}
+}
+function showPanel(p){
+  document.querySelectorAll('.panel').forEach(el=>el.classList.remove('active'));
+  document.getElementById(p==='dashboard'?'dashPanel':p==='historical'?'histPanel':'dailyPanel').classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach((b,i)=>b.classList.toggle('active',['dashboard','historical','daily'][i]===p));
+  if(p==='dashboard')renderDash();
+  if(p==='historical')renderHistTable();
+  if(p==='daily')renderDailyTable();
+}
+function makeCohortRow(id,current,withAll,onChange){
+  const row=document.getElementById(id);row.innerHTML='';
+  if(withAll){const b=document.createElement('button');b.className='ctag'+(current==='All'?' active':'');b.textContent='All cohorts';b.onclick=()=>onChange('All');row.appendChild(b);}
+  COHORTS.forEach((c,i)=>{const b=document.createElement('button');b.className='ctag'+(c===current?' active':'');b.textContent=CSHORT[i];b.onclick=()=>onChange(c);row.appendChild(b);});
+}
+function setView(v,el){dashView=v;document.querySelectorAll('.vb').forEach(b=>b.classList.remove('active'));el.classList.add('active');renderDash();}
+function getDailyFiltered(){
+  const now=new Date();
+  return Object.entries(dailyData).filter(([k])=>{
+    const parts=k.split('|');const date=parts[0],c=parts[2];
+    if(dashCohort!=='All'&&c!==dashCohort)return false;
+    const d=new Date(date+'T00:00:00'),diff=(now-d)/864e5;
+    return dashView==='daily'?diff<1:dashView==='weekly'?diff<7:diff<30;
+  }).map(([k,v])=>{const parts=k.split('|');return{ai:parseInt(parts[1]),c:parts[2],terms:parseInt(v.terms)||0,trainings:parseInt(v.trainings)||0};});
+}
+function getHistAgg(){
+  return AS.map((_,ai)=>{
+    let t=0,tr=0;
+    const cohorts=dashCohort==='All'?COHORTS:[dashCohort];
+    cohorts.forEach(c=>{const e=getH(ai,c);t+=parseInt(e.terms)||0;tr+=parseInt(e.trainings)||0;});
+    return{ai,terms:t,trainings:tr};
+  });
+}
+function renderDash(){
+  makeCohortRow('dashCohortRow',dashCohort,true,c=>{dashCohort=c;renderDash();});
+  const daily=getDailyFiltered(),hist=getHistAgg();
+  const totT=daily.reduce((s,e)=>s+e.terms,0)+hist.reduce((s,e)=>s+e.terms,0);
+  const totTr=daily.reduce((s,e)=>s+e.trainings,0)+hist.reduce((s,e)=>s+e.trainings,0);
+  const r=calcRate(totT,totTr);
+  const vl=dashView==='daily'?'Today':dashView==='weekly'?'This week':'This month';
+  document.getElementById('dashMetrics').innerHTML=`
+    <div class="metric"><div class="metric-label">Terms accepted</div><div class="metric-val">${totT}</div><div class="metric-sub">${vl}</div></div>
+    <div class="metric"><div class="metric-label">Trainings completed</div><div class="metric-val">${totTr}</div><div class="metric-sub">Key success metric</div></div>
+    <div class="metric"><div class="metric-label">Success rate</div><div class="metric-val">${r!==null?r+'%':'—'}</div><div class="metric-sub">Trainings / terms</div></div>
+    <div class="metric"><div class="metric-label">Active cohort</div><div class="metric-val" style="font-size:15px;padding-top:4px">${dashCohort==='All'?'All 3':CSHORT[COHORTS.indexOf(dashCohort)]}</div></div>
+  `;
+  const tbody=document.getElementById('dashTable');tbody.innerHTML='';
+  AS.forEach((a,ai)=>{
+    const dSum=daily.filter(e=>e.ai===ai),h=hist[ai];
+    const t=dSum.reduce((s,e)=>s+e.terms,0)+h.terms;
+    const tr=dSum.reduce((s,e)=>s+e.trainings,0)+h.trainings;
+    const rt=calcRate(t,tr);
+    const cohortTxt=dashCohort==='All'?'All':`<span style="background:${a.bg};color:${a.color};padding:2px 9px;border-radius:20px;font-size:11px;font-weight:500">${CSHORT[COHORTS.indexOf(dashCohort)]}</span>`;
+    const row=document.createElement('tr');
+    row.innerHTML=`<td><div class="nc"><span class="av" style="background:${a.bg};color:${a.color}">${a.ini}</span>${a.name}</div></td>
+      <td>${t}</td><td>${tr}</td>
+      <td><div style="display:flex;align-items:center;gap:7px"><div class="bar-wrap" style="flex:1"><div class="bar" style="width:${Math.min(rt||0,100)}%;background:${a.color}"></div></div><span style="font-size:11px;min-width:30px;text-align:right;color:#888">${rt!==null?rt+'%':'—'}</span></div></td>
+      <td>${cohortTxt}</td>`;
+    tbody.appendChild(row);
+  });
+  const labels=AS.map(a=>a.ini);
+  const tData=AS.map((_,ai)=>{const h=hist[ai];const d=daily.filter(e=>e.ai===ai).reduce((s,e)=>s+e.terms,0);return h.terms+d;});
+  const trData=AS.map((_,ai)=>{const h=hist[ai];const d=daily.filter(e=>e.ai===ai).reduce((s,e)=>s+e.trainings,0);return h.trainings+d;});
+  if(chartInst)chartInst.destroy();
+  chartInst=new Chart(document.getElementById('dashChart'),{
+    type:'bar',
+    data:{labels,datasets:[
+      {label:'Terms',data:tData,backgroundColor:'#3266ad',borderRadius:4,barPercentage:.6},
+      {label:'Trainings',data:trData,backgroundColor:'#1D9E75',borderRadius:4,barPercentage:.6}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{x:{grid:{color:'rgba(0,0,0,.04)'},ticks:{color:'#aaa',font:{size:11}}},
+              y:{grid:{color:'rgba(0,0,0,.04)'},ticks:{color:'#aaa',font:{size:11}}}}}
+  });
+}
+function renderHistTable(){
+  makeCohortRow('histCohortRow',histCohort,false,c=>{histCohort=c;renderHistTable();});
+  let totT=0,totTr=0,filled=0;
+  const tbody=document.getElementById('histTable');tbody.innerHTML='';
+  AS.forEach((a,ai)=>{
+    const e=getH(ai,histCohort);
+    const t=parseInt(e.terms)||0,tr=parseInt(e.trainings)||0,rt=calcRate(t,tr);
+    const hd=e.terms!==''||e.trainings!=='';
+    totT+=t;totTr+=tr;if(hd)filled++;
+    const row=document.createElement('tr');
+    row.innerHTML=`<td><div class="nc"><span class="av" style="background:${a.bg};color:${a.color}">${a.ini}</span>${a.name}</div></td>
+      <td><input class="num-input" type="number" min="0" id="ht_${ai}" value="${e.terms}" placeholder="0" oninput="onHI(${ai})"></td>
+      <td><input class="num-input" type="number" min="0" id="htr_${ai}" value="${e.trainings}" placeholder="0" oninput="onHI(${ai})"></td>
+      <td style="font-size:12px;color:#888"><span id="hr_${ai}">${rt!==null?rt+'%':'—'}</span></td>
+      <td>${hd?'<span class="sdot"></span>':''}</td>`;
+    tbody.appendChild(row);
+  });
+  document.getElementById('histMetrics').innerHTML=`
+    <div class="metric"><div class="metric-label">Total terms</div><div class="metric-val">${totT}</div></div>
+    <div class="metric"><div class="metric-label">Total trainings</div><div class="metric-val">${totTr}</div></div>
+    <div class="metric"><div class="metric-label">Success rate</div><div class="metric-val">${totT>0?Math.round(totTr/totT*100)+'%':'—'}</div></div>
+  `;
+  document.getElementById('histPills').innerHTML=`<div class="pill"><strong>${filled}</strong> / ${AS.length} entered</div><div class="pill">Terms: <strong>${totT}</strong></div><div class="pill">Trainings: <strong>${totTr}</strong></div>`;
+}
+function onHI(ai){
+  const t=parseInt(document.getElementById('ht_'+ai).value)||0;
+  const tr=parseInt(document.getElementById('htr_'+ai).value)||0;
+  const el=document.getElementById('hr_'+ai);
+  if(el)el.textContent=calcRate(t,tr)!==null?calcRate(t,tr)+'%':'—';
+}
+function saveHist(){
+  AS.forEach((_,ai)=>{histData[hk(ai,histCohort)]={terms:document.getElementById('ht_'+ai)?.value||'',trainings:document.getElementById('htr_'+ai)?.value||''};});
+  persist();renderHistTable();toast('histToast',`Saved — ${histCohort}`);
+}
+function renderDailyTable(){
+  makeCohortRow('dailyCohortRow',dailyCohort,false,c=>{dailyCohort=c;renderDailyTable();});
+  const tbody=document.getElementById('dailyTable');tbody.innerHTML='';
+  let totT=0,totTr=0,filled=0;
+  AS.forEach((a,ai)=>{
+    const e=getD(currentDate,ai,dailyCohort);
+    const t=parseInt(e.terms)||0,tr=parseInt(e.trainings)||0,rt=calcRate(t,tr);
+    const hd=e.terms!==''||e.trainings!=='';
+    totT+=t;totTr+=tr;if(hd)filled++;
+    const row=document.createElement('tr');
+    row.innerHTML=`<td><div class="nc"><span class="av" style="background:${a.bg};color:${a.color}">${a.ini}</span>${a.name}</div></td>
+      <td><input class="num-input" type="number" min="0" id="dt_${ai}" value="${e.terms}" placeholder="0" oninput="onDI(${ai})"></td>
+      <td><input class="num-input" type="number" min="0" id="dtr_${ai}" value="${e.trainings}" placeholder="0" oninput="onDI(${ai})"></td>
+      <td style="font-size:12px;color:#888"><span id="dr_${ai}">${rt!==null?rt+'%':'—'}</span></td>
+      <td>${hd?'<span class="sdot"></span>':''}</td>`;
+    tbody.appendChild(row);
+  });
+  document.getElementById('dailyPills').innerHTML=`<div class="pill"><strong>${filled}</strong> / ${AS.length} logged</div><div class="pill">Terms: <strong>${totT}</strong></div><div class="pill">Trainings: <strong>${totTr}</strong></div><div class="pill">Rate: <strong>${totT>0?Math.round(totTr/totT*100)+'%':'—'}</strong></div>`;
+}
+function onDI(ai){
+  const t=parseInt(document.getElementById('dt_'+ai).value)||0;
+  const tr=parseInt(document.getElementById('dtr_'+ai).value)||0;
+  const el=document.getElementById('dr_'+ai);
+  if(el)el.textContent=calcRate(t,tr)!==null?calcRate(t,tr)+'%':'—';
+}
+function saveDaily(){
+  AS.forEach((_,ai)=>{dailyData[dk(currentDate,ai,dailyCohort)]={terms:document.getElementById('dt_'+ai)?.value||'',trainings:document.getElementById('dtr_'+ai)?.value||''};});
+  persist();renderDailyTable();toast('dailyToast',`Saved — ${friendly(currentDate)}, ${CSHORT[COHORTS.indexOf(dailyCohort)]}`);
+}
+function shiftDay(n){const[y,m,d]=currentDate.split('-').map(Number),dt=new Date(y,m-1,d);dt.setDate(dt.getDate()+n);loadDate(dStr(dt));}
+function onDateChange(){const v=document.getElementById('datePicker').value;if(v)loadDate(v);}
+function goToday(){loadDate(todayStr());}
+function loadDate(ds){currentDate=ds;document.getElementById('datePicker').value=ds;document.getElementById('dateLbl').textContent=friendly(ds);renderDailyTable();}
+function toast(id,msg){const t=document.getElementById(id);t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),3000);}
+loadPersisted();
+loadDate(todayStr());
+renderDash();
+</script>
+</body>
+</html>
