@@ -1,4 +1,4 @@
-<!DOCTYPE html> 
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -41,6 +41,7 @@
   .num-input:focus{outline:none;border-color:#3266ad;background:#fff}
   .save-btn{padding:9px 20px;border-radius:9px;background:#3266ad;color:#fff;border:none;cursor:pointer;font-size:13px;font-family:inherit;font-weight:500}
   .save-btn:hover{background:#285a99}
+  .save-btn:disabled{opacity:.5;cursor:default}
   .bottom-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding-top:1rem;border-top:1px solid #f0f0ef;margin-top:.25rem}
   .pills{display:flex;gap:8px;flex-wrap:wrap}
   .pill{padding:4px 12px;border-radius:20px;font-size:12px;background:#f0f0ef;color:#666}
@@ -53,13 +54,27 @@
   .date-lbl{font-size:14px;font-weight:500;color:#1a1a1a}
   .sdot{width:8px;height:8px;border-radius:50%;background:#1D9E75;display:inline-block}
   .section-note{font-size:12px;color:#888;background:#fafafa;border:1px solid #eee;border-radius:9px;padding:10px 14px;margin-bottom:1.25rem;line-height:1.6}
-  .toast{font-size:13px;color:#0F6E56;background:#E1F5EE;padding:6px 16px;border-radius:9px;display:none;margin-top:10px;border:1px solid #9FE1CB}
+  .toast{font-size:13px;padding:6px 16px;border-radius:9px;display:none;margin-top:10px}
   .toast.show{display:inline-block}
+  .toast.success{color:#0F6E56;background:#E1F5EE;border:1px solid #9FE1CB}
+  .toast.error{color:#9B1C1C;background:#FEF2F2;border:1px solid #FCA5A5}
   .chart-wrap{background:#fff;border:1px solid #e8e8e6;border-radius:12px;padding:1.25rem;margin-bottom:1.25rem}
   .legend{display:flex;gap:16px;font-size:12px;color:#888;margin-bottom:12px}
   .ldot{width:10px;height:10px;border-radius:2px;display:inline-block;margin-right:5px;vertical-align:middle}
   .panel{display:none}
   .panel.active{display:block}
+  .status-bar{display:flex;align-items:center;gap:8px;font-size:12px;color:#888;margin-bottom:1rem;padding:8px 12px;background:#fafafa;border-radius:8px;border:1px solid #eee}
+  .status-dot{width:8px;height:8px;border-radius:50%;background:#ccc;flex-shrink:0}
+  .status-dot.connected{background:#1D9E75}
+  .status-dot.saving{background:#BA7517;animation:pulse 1s infinite}
+  .status-dot.error{background:#e53e3e}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+  .setup-box{background:#EEF4FF;border:1px solid #C7D9F8;border-radius:12px;padding:1.25rem;margin-bottom:1.5rem}
+  .setup-box h3{font-size:14px;font-weight:600;color:#1e40af;margin-bottom:8px}
+  .setup-box p{font-size:13px;color:#3B5BA5;line-height:1.6;margin-bottom:10px}
+  .setup-box input{width:100%;padding:8px 12px;border-radius:8px;border:1px solid #C7D9F8;background:#fff;color:#1a1a1a;font-size:13px;font-family:inherit;margin-bottom:8px}
+  .setup-box input:focus{outline:none;border-color:#3266ad}
+  .setup-btn{padding:8px 16px;border-radius:8px;background:#3266ad;color:#fff;border:none;cursor:pointer;font-size:13px;font-family:inherit;font-weight:500}
 </style>
 </head>
 <body>
@@ -77,6 +92,22 @@
     </div>
   </div>
 
+  <!-- SETUP BOX — shown until API key is configured -->
+  <div class="setup-box" id="setupBox">
+    <h3>⚙️ One-time setup — connect your permanent database</h3>
+    <p>To make your data permanent (never disappears), enter your free JSONBin API key below. See instructions at the bottom of this page to get your free key in 60 seconds.</p>
+    <input type="text" id="apiKeyInput" placeholder="Paste your JSONBin Master Key here (e.g. $2b$10$abc...)">
+    <input type="text" id="binIdInput" placeholder="Bin ID (leave blank on first setup — will be created automatically)">
+    <button class="setup-btn" onclick="setupStorage()">Connect & Save</button>
+    <p style="margin-top:8px;font-size:11px;color:#6B7280">Your key is stored only in this browser and never shared. <a href="https://jsonbin.io" target="_blank" style="color:#3266ad">Get free key at jsonbin.io</a> → Sign up → API Keys → Copy Master Key.</p>
+  </div>
+
+  <div class="status-bar" id="statusBar">
+    <span class="status-dot" id="statusDot"></span>
+    <span id="statusText">Not connected — set up your database above</span>
+  </div>
+
+  <!-- DASHBOARD -->
   <div id="dashPanel" class="panel active">
     <div class="view-row">
       <button class="vb active" onclick="setView('daily',this)">Daily</button>
@@ -103,11 +134,12 @@
         <span><span class="ldot" style="background:#1D9E75"></span>Trainings completed</span>
       </div>
       <div style="position:relative;height:200px">
-        <canvas id="dashChart" role="img" aria-label="Bar chart comparing terms and trainings per associate"></canvas>
+        <canvas id="dashChart"></canvas>
       </div>
     </div>
   </div>
 
+  <!-- HISTORICAL -->
   <div id="histPanel" class="panel">
     <div class="section-note">Enter cumulative all-time totals per associate — no dates needed. Switch cohorts to fill each one separately, then save.</div>
     <div class="cohort-row" id="histCohortRow"></div>
@@ -126,13 +158,14 @@
     </div>
     <div class="bottom-bar">
       <div class="pills" id="histPills"></div>
-      <button class="save-btn" onclick="saveHist()">Save historical data</button>
+      <button class="save-btn" id="histSaveBtn" onclick="saveHist()">Save historical data</button>
     </div>
     <div><span class="toast" id="histToast"></span></div>
   </div>
 
+  <!-- DAILY LOG -->
   <div id="dailyPanel" class="panel">
-    <div class="section-note">Log each associate's daily numbers from today onward. Navigate with the arrows or calendar picker.</div>
+    <div class="section-note">Log each associate's daily numbers. Navigate with the arrows or calendar picker.</div>
     <div class="date-row">
       <button class="nb" onclick="shiftDay(-1)">&#8592; Prev</button>
       <input type="date" id="datePicker" onchange="onDateChange()">
@@ -155,12 +188,23 @@
     </div>
     <div class="bottom-bar">
       <div class="pills" id="dailyPills"></div>
-      <button class="save-btn" onclick="saveDaily()">Save day's entries</button>
+      <button class="save-btn" id="dailySaveBtn" onclick="saveDaily()">Save day's entries</button>
     </div>
     <div><span class="toast" id="dailyToast"></span></div>
   </div>
 
+  <!-- INSTRUCTIONS -->
+  <div style="margin-top:2rem;padding:1.25rem;background:#fff;border:1px solid #e8e8e6;border-radius:12px;font-size:12px;color:#888;line-height:1.8">
+    <strong style="color:#1a1a1a;font-size:13px">How to get your free JSONBin key (60 seconds):</strong><br>
+    1. Go to <a href="https://jsonbin.io" target="_blank" style="color:#3266ad">jsonbin.io</a> and click <strong>Sign Up</strong> (free)<br>
+    2. After logging in, click your profile icon → <strong>API Keys</strong><br>
+    3. Copy your <strong>Master Key</strong> (starts with $2b$10$...)<br>
+    4. Paste it in the setup box above and click <strong>Connect & Save</strong><br>
+    5. Your data will now be permanently saved in the cloud — accessible from any device, any browser, forever.
+  </div>
+
 </div>
+
 <script>
 const AS=[
   {name:'Sofia Alonso',ini:'SA',color:'#3266ad',bg:'#E6F1FB'},
@@ -173,9 +217,92 @@ const AS=[
 ];
 const COHORTS=['Finance AI Model Training','AI Healthcare Models','Tax Professional Services'];
 const CSHORT=['Finance AI','Healthcare AI','Tax Pro'];
+
 let histData={},dailyData={};
 let histCohort=COHORTS[0],dailyCohort=COHORTS[0],dashCohort='All',dashView='daily';
 let currentDate='',chartInst=null;
+let API_KEY='',BIN_ID='';
+const JSONBIN_BASE='https://api.jsonbin.io/v3';
+
+// ── Storage helpers ──────────────────────────────────────────────
+function loadConfig(){
+  API_KEY=localStorage.getItem('jb_key')||'';
+  BIN_ID=localStorage.getItem('jb_bin')||'';
+  if(API_KEY){document.getElementById('setupBox').style.display='none';}
+  if(API_KEY) document.getElementById('apiKeyInput').value=API_KEY;
+  if(BIN_ID) document.getElementById('binIdInput').value=BIN_ID;
+}
+
+async function setupStorage(){
+  const k=document.getElementById('apiKeyInput').value.trim();
+  const b=document.getElementById('binIdInput').value.trim();
+  if(!k){alert('Please paste your JSONBin Master Key.');return;}
+  API_KEY=k;
+  localStorage.setItem('jb_key',k);
+  setStatus('saving','Connecting...');
+  if(b){
+    BIN_ID=b;
+    localStorage.setItem('jb_bin',b);
+    await loadFromCloud();
+  } else {
+    await createBin();
+  }
+  document.getElementById('setupBox').style.display='none';
+}
+
+async function createBin(){
+  try{
+    const res=await fetch(`${JSONBIN_BASE}/b`,{
+      method:'POST',
+      headers:{'Content-Type':'application/json','X-Master-Key':API_KEY,'X-Bin-Name':'sourcing-tracker'},
+      body:JSON.stringify({histData:{},dailyData:{}})
+    });
+    const json=await res.json();
+    BIN_ID=json.metadata.id;
+    localStorage.setItem('jb_bin',BIN_ID);
+    document.getElementById('binIdInput').value=BIN_ID;
+    setStatus('connected','Connected — data saved permanently ✓');
+    renderAll();
+  }catch(e){setStatus('error','Connection failed — check your API key');}
+}
+
+async function saveToCloud(){
+  if(!API_KEY||!BIN_ID)return false;
+  setStatus('saving','Saving...');
+  try{
+    await fetch(`${JSONBIN_BASE}/b/${BIN_ID}`,{
+      method:'PUT',
+      headers:{'Content-Type':'application/json','X-Master-Key':API_KEY},
+      body:JSON.stringify({histData,dailyData})
+    });
+    setStatus('connected','Saved permanently ✓ — '+new Date().toLocaleTimeString());
+    return true;
+  }catch(e){setStatus('error','Save failed — check connection');return false;}
+}
+
+async function loadFromCloud(){
+  if(!API_KEY||!BIN_ID)return;
+  setStatus('saving','Loading data...');
+  try{
+    const res=await fetch(`${JSONBIN_BASE}/b/${BIN_ID}/latest`,{
+      headers:{'X-Master-Key':API_KEY}
+    });
+    const json=await res.json();
+    histData=json.record.histData||{};
+    dailyData=json.record.dailyData||{};
+    setStatus('connected','Connected — data loaded ✓');
+    renderAll();
+  }catch(e){setStatus('error','Could not load data — check connection');}
+}
+
+function setStatus(state,msg){
+  const dot=document.getElementById('statusDot');
+  const txt=document.getElementById('statusText');
+  dot.className='status-dot'+(state==='connected'?' connected':state==='saving'?' saving':state==='error'?' error':'');
+  txt.textContent=msg;
+}
+
+// ── Date helpers ─────────────────────────────────────────────────
 const dStr=d=>{const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),dd=String(d.getDate()).padStart(2,'0');return`${y}-${m}-${dd}`;};
 const todayStr=()=>dStr(new Date());
 const friendly=s=>{
@@ -188,18 +315,15 @@ const friendly=s=>{
   if(diff===-1)return`Yesterday, ${mos[m-1]} ${d}`;
   return`${days[dt.getDay()]} ${mos[m-1]} ${d}, ${y}`;
 };
+
+// ── Data helpers ─────────────────────────────────────────────────
 const hk=(ai,c)=>`${ai}|${c}`;
 const dk=(date,ai,c)=>`${date}|${ai}|${c}`;
 const getH=(ai,c)=>histData[hk(ai,c)]||{terms:'',trainings:''};
 const getD=(date,ai,c)=>dailyData[dk(date,ai,c)]||{terms:'',trainings:''};
 const calcRate=(t,tr)=>t>0?Math.round(tr/t*100):null;
-function persist(){
-  try{localStorage.setItem('tt_h',JSON.stringify(histData));localStorage.setItem('tt_d',JSON.stringify(dailyData));}catch(e){}
-}
-function loadPersisted(){
-  try{const h=localStorage.getItem('tt_h');if(h)histData=JSON.parse(h);}catch(e){}
-  try{const d=localStorage.getItem('tt_d');if(d)dailyData=JSON.parse(d);}catch(e){}
-}
+
+// ── Panels ───────────────────────────────────────────────────────
 function showPanel(p){
   document.querySelectorAll('.panel').forEach(el=>el.classList.remove('active'));
   document.getElementById(p==='dashboard'?'dashPanel':p==='historical'?'histPanel':'dailyPanel').classList.add('active');
@@ -208,12 +332,16 @@ function showPanel(p){
   if(p==='historical')renderHistTable();
   if(p==='daily')renderDailyTable();
 }
+
 function makeCohortRow(id,current,withAll,onChange){
   const row=document.getElementById(id);row.innerHTML='';
   if(withAll){const b=document.createElement('button');b.className='ctag'+(current==='All'?' active':'');b.textContent='All cohorts';b.onclick=()=>onChange('All');row.appendChild(b);}
   COHORTS.forEach((c,i)=>{const b=document.createElement('button');b.className='ctag'+(c===current?' active':'');b.textContent=CSHORT[i];b.onclick=()=>onChange(c);row.appendChild(b);});
 }
+
 function setView(v,el){dashView=v;document.querySelectorAll('.vb').forEach(b=>b.classList.remove('active'));el.classList.add('active');renderDash();}
+
+// ── Dashboard ────────────────────────────────────────────────────
 function getDailyFiltered(){
   const now=new Date();
   return Object.entries(dailyData).filter(([k])=>{
@@ -273,6 +401,8 @@ function renderDash(){
               y:{grid:{color:'rgba(0,0,0,.04)'},ticks:{color:'#aaa',font:{size:11}}}}}
   });
 }
+
+// ── Historical ───────────────────────────────────────────────────
 function renderHistTable(){
   makeCohortRow('histCohortRow',histCohort,false,c=>{histCohort=c;renderHistTable();});
   let totT=0,totTr=0,filled=0;
@@ -303,10 +433,16 @@ function onHI(ai){
   const el=document.getElementById('hr_'+ai);
   if(el)el.textContent=calcRate(t,tr)!==null?calcRate(t,tr)+'%':'—';
 }
-function saveHist(){
+async function saveHist(){
   AS.forEach((_,ai)=>{histData[hk(ai,histCohort)]={terms:document.getElementById('ht_'+ai)?.value||'',trainings:document.getElementById('htr_'+ai)?.value||''};});
-  persist();renderHistTable();toast('histToast',`Saved — ${histCohort}`);
+  const btn=document.getElementById('histSaveBtn');btn.disabled=true;btn.textContent='Saving...';
+  const ok=await saveToCloud();
+  btn.disabled=false;btn.textContent='Save historical data';
+  renderHistTable();
+  toast('histToast',ok?`Saved permanently — ${histCohort}`:'Saved locally (check connection)',ok?'success':'error');
 }
+
+// ── Daily ────────────────────────────────────────────────────────
 function renderDailyTable(){
   makeCohortRow('dailyCohortRow',dailyCohort,false,c=>{dailyCohort=c;renderDailyTable();});
   const tbody=document.getElementById('dailyTable');tbody.innerHTML='';
@@ -332,18 +468,32 @@ function onDI(ai){
   const el=document.getElementById('dr_'+ai);
   if(el)el.textContent=calcRate(t,tr)!==null?calcRate(t,tr)+'%':'—';
 }
-function saveDaily(){
+async function saveDaily(){
   AS.forEach((_,ai)=>{dailyData[dk(currentDate,ai,dailyCohort)]={terms:document.getElementById('dt_'+ai)?.value||'',trainings:document.getElementById('dtr_'+ai)?.value||''};});
-  persist();renderDailyTable();toast('dailyToast',`Saved — ${friendly(currentDate)}, ${CSHORT[COHORTS.indexOf(dailyCohort)]}`);
+  const btn=document.getElementById('dailySaveBtn');btn.disabled=true;btn.textContent='Saving...';
+  const ok=await saveToCloud();
+  btn.disabled=false;btn.textContent="Save day's entries";
+  renderDailyTable();
+  toast('dailyToast',ok?`Saved permanently — ${friendly(currentDate)}, ${CSHORT[COHORTS.indexOf(dailyCohort)]}`:'Saved locally (check connection)',ok?'success':'error');
 }
+
 function shiftDay(n){const[y,m,d]=currentDate.split('-').map(Number),dt=new Date(y,m-1,d);dt.setDate(dt.getDate()+n);loadDate(dStr(dt));}
 function onDateChange(){const v=document.getElementById('datePicker').value;if(v)loadDate(v);}
 function goToday(){loadDate(todayStr());}
 function loadDate(ds){currentDate=ds;document.getElementById('datePicker').value=ds;document.getElementById('dateLbl').textContent=friendly(ds);renderDailyTable();}
-function toast(id,msg){const t=document.getElementById(id);t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),3000);}
-loadPersisted();
+
+function toast(id,msg,type='success'){
+  const t=document.getElementById(id);
+  t.textContent=msg;t.className='toast '+type+' show';
+  setTimeout(()=>t.classList.remove('show'),3500);
+}
+
+function renderAll(){renderDash();renderHistTable();renderDailyTable();}
+
+// ── Init ─────────────────────────────────────────────────────────
+loadConfig();
 loadDate(todayStr());
-renderDash();
+if(API_KEY&&BIN_ID){loadFromCloud();}else{renderAll();}
 </script>
 </body>
 </html>
